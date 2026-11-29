@@ -14,6 +14,7 @@ export default function AdminLayout() {
     ['/admin/usuarios', 'Usuarios', catalogo],
     ['/admin/reportes', 'Reportes', true],
     ['/admin/configuracion', 'Tienda', catalogo],
+    ['/admin/asistente-ia', 'Asistente IA', catalogo],
   ].filter((i) => i[2]);
   return (
     <div className="container admin">

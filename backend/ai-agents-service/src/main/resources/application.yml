@@ -1,0 +1,70 @@
+server:
+  port: ${SERVER_PORT:4004}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  application:
+    name: ai-agents-service
+  datasource:
+    url: jdbc:mariadb://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:cognia_aqui_es_tona}?useUnicode=true&characterEncoding=utf8${DB_PARAMS:}
+    username: ${DB_USER:cognia_app}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.mariadb.jdbc.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+      validation-timeout: 3000
+      connection-test-query: SELECT 1
+  sql:
+    init:
+      # Crea informes_agente si no existe (antes de que Hibernate valide el esquema). Si el usuario no tiene permiso CREATE, continua.
+      mode: always
+      schema-locations: classpath:schema-agentes.sql
+      continue-on-error: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.dialect: org.hibernate.dialect.MariaDBDialect
+  jackson:
+    default-property-inclusion: non_null
+
+cognia:
+  catalog-url: ${CATALOG_URL:http://127.0.0.1:4002}
+  orders-url: ${ORDERS_URL:http://127.0.0.1:4003}
+  http-timeout-ms: 8000
+  jwt-secret: ${JWT_SECRET:}
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:4000}
+  metrics-user: ${METRICS_USER:prometheus}
+  metrics-password: ${METRICS_PASSWORD:}
+  ia:
+    # La clave NUNCA va en este archivo: se lee de la variable de entorno GEMINI_API_KEY (.env local o panel de Render).
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+    timeout-segundos: 50
+    # Agente automatico: todos los dias a las 7:00 a. m. (hora Colombia) por defecto.
+    vigia-cron: ${VIGIA_CRON:0 0 7 * * *}
+    vigia-zona: America/Bogota
+    # Guardrail: tiempo maximo para confirmar una accion propuesta por el asistente.
+    accion-vigencia-minutos: 15
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ai-agents-service
+  prometheus:
+    metrics:
+      export:
+        enabled: true

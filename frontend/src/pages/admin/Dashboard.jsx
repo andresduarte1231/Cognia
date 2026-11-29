@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { api, fecha, mensajeError, moneda } from '../../api.js';
 import { useAuth } from '../../auth.jsx';
 import { Estado, etiquetaEstado } from '../../components/ui.jsx';
+import { Link } from 'react-router-dom';
+import { TextoAgente } from './AsistenteIA.jsx';
 
 export default function Dashboard() {
   const { usuario } = useAuth();
@@ -15,9 +17,11 @@ export default function Dashboard() {
       api.get('/api/admin/reportes/mas-vendidos', { params: { limite: 5 } }),
       api.get('/api/admin/inventario/resumen'),
       puedeAuditar ? api.get('/api/admin/auditoria', { params: { tamano: 8 } }) : Promise.resolve({ data: { contenido: [] } }),
+      // Informe del agente Vigia: opcional, si el servicio de IA no responde el resumen se muestra igual
+      puedeAuditar ? api.get('/api/admin/agentes/informes/ultimo').catch(() => ({ data: null })) : Promise.resolve({ data: null }),
     ];
     Promise.all(pedidos)
-      .then(([r, mv, inv, aud]) => setD({ r: r.data, mv: mv.data, inv: inv.data, aud: aud.data.contenido }))
+      .then(([r, mv, inv, aud, ia]) => setD({ r: r.data, mv: mv.data, inv: inv.data, aud: aud.data.contenido, ia: ia.data }))
       .catch((e) => setError(mensajeError(e)));
   }, [puedeAuditar]);
 
@@ -37,6 +41,18 @@ export default function Dashboard() {
               <Kpi t="Entregados" v={d.r.pedidosPorEstado.ENTREGADO ?? 0} />
               <Kpi t="Ventas confirmadas" v={moneda(d.r.ventasConfirmadas)} sub={`${d.r.cantidadVentas} ventas`} />
             </div>
+            {puedeAuditar && (
+              <section className="card pad">
+                <h2>Informe del agente Vigía</h2>
+                {d.ia ? (
+                  <>
+                    <p className="nota">Generado {fecha(d.ia.creadoEn)}</p>
+                    <TextoAgente texto={d.ia.contenido} />
+                  </>
+                ) : <p className="nota">Aún no hay informe de IA.</p>}
+                <Link className="btn sec" to="/admin/asistente-ia">Abrir Asistente IA</Link>
+              </section>
+            )}
             <h2>Productos más vendidos</h2>
             {d.mv.length === 0 ? <p className="nota">Sin ventas confirmadas todavía.</p> : (
               <div className="tabla-wrap"><table className="tabla"><thead><tr><th>Producto</th><th>Unidades</th><th>Ingresos</th></tr></thead>

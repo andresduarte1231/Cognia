@@ -17,6 +17,7 @@ import AdminPedidos from './pages/admin/Pedidos.jsx';
 import AdminUsuarios from './pages/admin/Usuarios.jsx';
 import AdminReportes from './pages/admin/Reportes.jsx';
 import AdminConfig from './pages/admin/Configuracion.jsx';
+import AsistenteIA from './pages/admin/AsistenteIA.jsx';
 
 const NoEncontrado = () => (
   <div className="container estado"><h1>Página no encontrada</h1><Link to="/">Volver al inicio</Link></div>
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="usuarios" element={<AdminUsuarios />} />
           <Route path="reportes" element={<AdminReportes />} />
           <Route path="configuracion" element={<AdminConfig />} />
+          <Route path="asistente-ia" element={<AsistenteIA />} />
         </Route>
         <Route path="*" element={<NoEncontrado />} />
       </Route>

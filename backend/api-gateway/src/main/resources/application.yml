@@ -34,6 +34,12 @@ spring:
           uri: ${ORDERS_URL:http://127.0.0.1:4003}
           predicates:
             - Path=/api/pedidos/**,/api/admin/pedidos/**,/api/admin/pagos/**,/api/admin/reportes/**
+        - id: ai-agents-service
+          uri: ${AGENTS_URL:http://127.0.0.1:4004}
+          predicates:
+            - Path=/api/admin/agentes/**
+          metadata:
+            response-timeout: 120000
 cognia:
   metrics-user: ${METRICS_USER:prometheus}
   metrics-password: ${METRICS_PASSWORD:}

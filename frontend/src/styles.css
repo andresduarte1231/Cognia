@@ -59,3 +59,20 @@ input[type=number] { width: 6rem; }
 @media (max-width: 760px) {
   .hero-in, .detalle, .admin { grid-template-columns: 1fr; } .hero h1 { font-size: 2rem; } .admin-nav { position: static; grid-auto-flow: column; overflow-x: auto; }
 }
+
+/* Agentes de IA */
+.agente-cab { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; align-items: flex-start; }
+.agente-cab h2 { margin: 0 0 .25rem; font-size: 1.15rem; }
+.texto-agente h3 { font-size: 1rem; margin: .8rem 0 .3rem; color: var(--c1d); }
+.texto-agente p { margin: .2rem 0; }
+.chat { display: flex; flex-direction: column; gap: .6rem; max-height: 55vh; overflow-y: auto; padding: .5rem 0; }
+.burbuja { max-width: 85%; padding: .6rem .8rem; border-radius: 12px; border: 1px solid var(--bor); background: #fff; overflow-wrap: anywhere; }
+.burbuja p { margin: .2rem 0; }
+.burbuja.yo { align-self: flex-end; background: var(--claro); border-color: var(--c3); }
+.burbuja.ia { align-self: flex-start; }
+.burbuja.error { align-self: flex-start; color: var(--err); border-color: var(--err); }
+.propuesta { margin-top: .5rem; padding: .5rem; border: 1px dashed var(--c1d); border-radius: 8px; background: var(--bg); }
+.chat-form { display: flex; gap: .5rem; margin-top: .5rem; }
+.chat-form input { flex: 1; min-width: 0; padding: .55rem .7rem; border: 1px solid var(--bor); border-radius: 8px; font: inherit; }
+.ok { color: var(--ok); font-weight: 600; }
+.etiqueta-agente { display: inline-block; vertical-align: middle; margin-left: .4rem; padding: 2px 8px; border-radius: 99px; font-size: .72rem; color: #fff; background: var(--c2); }

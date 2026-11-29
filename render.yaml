@@ -62,6 +62,30 @@ services:
       - { key: METRICS_PASSWORD, sync: false }
       - { key: CORS_ORIGINS, sync: false }
   - type: web
+    name: cognia-agents
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deployment/render/Dockerfile.ai-agents-service
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    envVars:
+      - { key: PORT, value: "10000" }
+      - { key: METRICS_USER, value: prometheus }
+      - { key: CATALOG_URL, value: "https://cognia-catalog.onrender.com" }
+      - { key: ORDERS_URL, value: "https://cognia-orders.onrender.com" }
+      - { key: GEMINI_MODEL, value: "gemini-2.5-flash" }
+      - { key: DB_HOST, sync: false }
+      - { key: DB_PORT, sync: false }
+      - { key: DB_NAME, sync: false }
+      - { key: DB_USER, sync: false }
+      - { key: DB_PASSWORD, sync: false }
+      - { key: DB_PARAMS, sync: false }
+      - { key: JWT_SECRET, sync: false }
+      - { key: METRICS_PASSWORD, sync: false }
+      - { key: CORS_ORIGINS, sync: false }
+      # Secreto: se escribe a mano en el panel de Render, nunca en este archivo
+      - { key: GEMINI_API_KEY, sync: false }
+  - type: web
     name: cognia-gateway
     runtime: docker
     plan: free
@@ -74,5 +98,6 @@ services:
       - { key: AUTH_URL, value: "https://cognia-auth.onrender.com" }
       - { key: CATALOG_URL, value: "https://cognia-catalog.onrender.com" }
       - { key: ORDERS_URL, value: "https://cognia-orders.onrender.com" }
+      - { key: AGENTS_URL, value: "https://cognia-agents.onrender.com" }
       - { key: METRICS_PASSWORD, sync: false }
       - { key: CORS_ORIGINS, sync: false }
