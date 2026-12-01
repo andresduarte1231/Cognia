@@ -33,7 +33,10 @@ public class IaConfig {
         this.modelo = GoogleAiGeminiChatModel.builder()
             .apiKey(apiKey.trim())
             .modelName(nombreModelo)
-            .temperature(0.2)
+            // Gemini 3 exige devolver la "thought_signature" de cada llamada a herramienta en el siguiente turno:
+            // returnThinking la conserva en el AiMessage y sendThinking la reenvia (sin esto responde 400).
+            .returnThinking(true)
+            .sendThinking(true)
             .timeout(Duration.ofSeconds(timeout))
             .maxRetries(1)
             .logRequestsAndResponses(false) // no registrar solicitudes: evita filtrar datos del negocio en los logs
