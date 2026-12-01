@@ -73,7 +73,7 @@ services:
       - { key: METRICS_USER, value: prometheus }
       - { key: CATALOG_URL, value: "https://cognia-catalog.onrender.com" }
       - { key: ORDERS_URL, value: "https://cognia-orders.onrender.com" }
-      - { key: GEMINI_MODEL, value: "gemini-2.5-flash" }
+      - { key: GEMINI_MODEL, value: "gemini-3.5-flash" }
       - { key: DB_HOST, sync: false }
       - { key: DB_PORT, sync: false }
       - { key: DB_NAME, sync: false }

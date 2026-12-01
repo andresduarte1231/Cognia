@@ -44,7 +44,7 @@ cognia:
   ia:
     # La clave NUNCA va en este archivo: se lee de la variable de entorno GEMINI_API_KEY (.env local o panel de Render).
     gemini-api-key: ${GEMINI_API_KEY:}
-    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+    gemini-model: ${GEMINI_MODEL:gemini-3.5-flash}
     timeout-segundos: 50
     # Agente automatico: todos los dias a las 7:00 a. m. (hora Colombia) por defecto.
     vigia-cron: ${VIGIA_CRON:0 0 7 * * *}
