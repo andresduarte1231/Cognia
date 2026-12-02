@@ -90,7 +90,7 @@ export default function AsistenteIA() {
     <>
       <h1>Asistente IA</h1>
       {estado?.error && <p className="estado error" role="alert">{estado.error}</p>}
-      {iaOff && <p className="estado error" role="alert">La IA no está configurada en el servidor (falta GEMINI_API_KEY).</p>}
+      {iaOff && <p className="estado error" role="alert">La IA no está configurada en el servidor (falta GEMINI_API_KEY o IA_PROVEEDOR=ollama).</p>}
       {estado?.iaHabilitada && <p className="nota">Modelo: {estado.modelo} · Las acciones solo se aplican cuando pulsas <b>Confirmar</b>.</p>}
 
       <section className="card pad">

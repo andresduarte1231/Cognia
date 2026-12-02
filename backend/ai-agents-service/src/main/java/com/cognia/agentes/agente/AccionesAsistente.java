@@ -60,9 +60,10 @@ public class AccionesAsistente {
     // ---------- Acciones que requieren confirmacion humana ----------
 
     @Tool("PROPONE cambiar el precio de venta de un producto. Si el nuevo precio es menor, el precio actual queda como 'precio anterior' (promocion). No se aplica hasta que el administrador confirme")
-    public String proponerCambioPrecio(@P("id del producto") long productoId, @P("nuevo precio en pesos, mayor que 0") double nuevoPrecio,
+    public String proponerCambioPrecio(@P("id o nombre del producto (por ejemplo 12 o Arroz blanco 1kg)") String producto, @P("nuevo precio en pesos, mayor que 0") double nuevoPrecio,
                                        @P("motivo breve") String motivo) {
-        JsonNode p = producto(productoId);
+        JsonNode p = producto(producto);
+        long productoId = p.path("id").asLong();
         BigDecimal actual = p.path("precio").decimalValue();
         BigDecimal nuevo = BigDecimal.valueOf(nuevoPrecio).setScale(2, RoundingMode.HALF_UP);
         if (nuevo.signum() <= 0) throw new BusinessException("El precio debe ser mayor que 0");
@@ -78,21 +79,23 @@ public class AccionesAsistente {
     }
 
     @Tool("PROPONE cambiar el estado de un producto a ACTIVO, INACTIVO o AGOTADO. No se aplica hasta que el administrador confirme")
-    public String proponerCambioEstadoProducto(@P("id del producto") long productoId, @P("ACTIVO, INACTIVO o AGOTADO") String estado,
+    public String proponerCambioEstadoProducto(@P("id o nombre del producto (por ejemplo 12 o Arroz blanco 1kg)") String producto, @P("ACTIVO, INACTIVO o AGOTADO") String estado,
                                                @P("motivo breve") String motivo) {
         String e = estado == null ? "" : estado.trim().toUpperCase();
         if (!e.matches("ACTIVO|INACTIVO|AGOTADO")) throw new BusinessException("Estado de producto no valido: " + estado);
-        JsonNode p = producto(productoId);
+        JsonNode p = producto(producto);
+        long productoId = p.path("id").asLong();
         String desc = "Cambiar estado de \"" + p.path("nombre").asText() + "\" [producto " + productoId + "] de "
             + p.path("estado").asText() + " a " + e + ". Motivo: " + motivo;
         return proponer("CAMBIAR_ESTADO_PRODUCTO", desc, Servicio.CATALOGO, "PATCH", "/api/admin/productos/" + productoId + "/estado", Map.of("estado", e));
     }
 
     @Tool("PROPONE registrar una ENTRADA de inventario (reabastecimiento) sumando unidades a un producto. No se aplica hasta que el administrador confirme")
-    public String proponerEntradaInventario(@P("id del producto") long productoId, @P("unidades a sumar, entre 1 y 10000") int cantidad,
+    public String proponerEntradaInventario(@P("id o nombre del producto (por ejemplo 12 o Arroz blanco 1kg)") String producto, @P("unidades a sumar, entre 1 y 10000") int cantidad,
                                             @P("motivo breve, p. ej. compra a proveedor") String motivo) {
         if (cantidad < 1 || cantidad > 10_000) throw new BusinessException("La cantidad debe estar entre 1 y 10000");
-        JsonNode p = producto(productoId);
+        JsonNode p = producto(producto);
+        long productoId = p.path("id").asLong();
         String m = (motivo == null || motivo.isBlank() ? "Reabastecimiento sugerido por IA" : motivo.trim());
         m = m.length() > 150 ? m.substring(0, 150) : m;
         String desc = "Sumar " + cantidad + " unidades a \"" + p.path("nombre").asText() + "\" [producto " + productoId + "] (existencias actuales: "
@@ -113,8 +116,21 @@ public class AccionesAsistente {
         return proponer("CAMBIAR_ESTADO_PEDIDO", desc, Servicio.PEDIDOS, "PATCH", "/api/admin/pedidos/" + pedidoId + "/estado", Map.of("estado", e));
     }
 
-    private JsonNode producto(long id) {
-        return api.getCatalogo(token, "/api/admin/productos/" + id);
+    /** Acepta id o nombre: asi el modelo no necesita buscar el id antes de proponer (clave para modelos locales pequenos). */
+    private JsonNode producto(String ref) {
+        String r = ref == null ? "" : ref.trim().replaceFirst("(?i)^(producto|id)\\s*#?\\s*", "");
+        if (r.isEmpty()) throw new BusinessException("Indica el id o el nombre del producto");
+        if (r.matches("\\d{1,10}")) return api.getCatalogo(token, "/api/admin/productos/" + r);
+        JsonNode lista = api.getCatalogo(token, "/api/admin/productos?tamano=20&q="
+            + java.net.URLEncoder.encode(r, java.nio.charset.StandardCharsets.UTF_8)).path("contenido");
+        for (JsonNode n : lista) {
+            if (n.path("nombre").asText().equalsIgnoreCase(r)) return n;
+        }
+        if (lista.size() == 1) return lista.get(0);
+        if (lista.isEmpty()) throw new BusinessException("No existe un producto que coincida con \"" + r + "\"");
+        StringBuilder sb = new StringBuilder("Hay varios productos que coinciden; pregunta al usuario cual: ");
+        for (JsonNode n : lista) sb.append("[").append(n.path("id").asLong()).append("] ").append(n.path("nombre").asText()).append("; ");
+        throw new BusinessException(sb.toString());
     }
 
     private String proponer(String tipo, String desc, Servicio s, String metodo, String uri, Map<String, Object> body) {

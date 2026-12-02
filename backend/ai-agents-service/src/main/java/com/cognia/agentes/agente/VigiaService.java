@@ -8,7 +8,6 @@ import com.cognia.agentes.repository.InformeRepository;
 import dev.langchain4j.service.AiServices;
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
-import dev.langchain4j.service.tool.ToolArgumentsErrorHandler;
 import dev.langchain4j.service.tool.ToolExecutionErrorHandler;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -22,8 +21,10 @@ import org.springframework.stereotype.Service;
 
 /**
  * AGENTE 1 - "Vigia de Inventario y Ventas" (AUTOMATICO).
- * Se dispara solo con un cron (orquestador de flujo programado). Con el ciclo ReAct decide que herramientas
- * de consulta usar, analiza los datos y guarda un informe con recomendaciones que luego lee el Asistente.
+ * Se dispara solo con un cron (orquestador de flujo programado). Patron "planificar y ejecutar": el plan de consultas
+ * es fijo y lo ejecuta el codigo (siempre las mismas herramientas, sin depender del modelo); despues el LLM analiza
+ * esos datos reales en UNA sola llamada y redacta el informe con recomendaciones que luego lee el Asistente.
+ * Asi funciona igual con un modelo local pequeno (Ollama) y gasta una sola solicitud en Gemini.
  */
 @Service
 public class VigiaService {
@@ -37,9 +38,8 @@ public class VigiaService {
         @SystemMessage("""
             Eres "Vigia", el agente analista de la tienda en linea Cognia (Colombia, precios en pesos COP).
             Tu meta: revisar el estado del inventario y de las ventas y producir un informe breve y accionable para el administrador.
-            Usa SIEMPRE las herramientas para obtener datos reales; nunca inventes cifras, productos ni ids.
-            Revisa como minimo: existencias bajas, resumen de inventario, mas vendidos de los ultimos 30 dias,
-            ventas de los ultimos 14 dias y pedidos en estado PENDIENTE.
+            Recibes los DATOS REALES consultados hoy en el sistema. Usa solo esos datos: nunca inventes cifras, productos ni ids.
+            Si una seccion de datos esta vacia o dice que no hay registros, dilo asi.
             Responde en espanol, en Markdown, con exactamente estas secciones:
             ## Resumen
             (2 a 4 lineas con la situacion general)
@@ -48,6 +48,9 @@ public class VigiaService {
             ## Recomendaciones
             (lista numerada; cada una con la accion concreta sugerida: reabastecer N unidades, descuento de X %, inactivar, revisar pedido...;
              incluye el id del producto y una justificacion corta basada en los datos)
+            Si no hay alertas escribe "Sin alertas". Cada recomendacion debe apoyarse en un dato concreto de arriba
+            (nombre o id del producto y la cifra); no recomiendes reabastecer productos que no tengan existencias bajas.
+            Si las ventas son pocas, puedes sugerir promocionar los productos mas vendidos o revisar los inactivos.
             Si no hay datos suficientes, dilo claramente. Maximo 350 palabras.
             """)
         String analizar(@UserMessage String instruccion);
@@ -92,14 +95,10 @@ public class VigiaService {
         inf.setOrigen(origen);
         inf.setSolicitadoPor(solicitadoPor);
         try {
-            VigiaAgente agente = AiServices.builder(VigiaAgente.class)
-                .chatModel(ia.modelo())
-                .tools(new ConsultasNegocio(api, api.tokenVigia()))
-                .toolArgumentsErrorHandler(ToolArgumentsErrorHandler.sendExceptionMessageToLlm())
-                .toolExecutionErrorHandler(ERRORES_HERRAMIENTAS)
-                .build();
+            VigiaAgente agente = AiServices.builder(VigiaAgente.class).chatModel(ia.modelo()).build();
             String texto = agente.analizar("Fecha de hoy: " + LocalDate.now(ZoneId.of("America/Bogota"))
-                + ". Genera el informe diario de inventario y ventas.");
+                + ". Genera el informe diario de inventario y ventas con estos datos:\n\n"
+                + recolectarDatos(new ConsultasNegocio(api, api.tokenVigia())));
             inf.setResultado("EXITOSO");
             inf.setContenido(texto == null || texto.isBlank() ? "El modelo no devolvio contenido." : texto);
         } catch (Exception e) {
@@ -116,6 +115,30 @@ public class VigiaService {
                 "resultado", inf.getResultado() == null ? "FALLIDO" : inf.getResultado()).increment();
         }
         return informes.save(inf);
+    }
+
+    /** Paso "ejecutar el plan": consulta siempre los mismos datos con las herramientas de solo lectura. */
+    static String recolectarDatos(ConsultasNegocio c) {
+        StringBuilder sb = new StringBuilder();
+        seccion(sb, "Resumen de inventario", c::resumenInventario);
+        seccion(sb, "Productos con existencias bajas", c::productosConExistenciasBajas);
+        seccion(sb, "Productos mas vendidos (ultimos 30 dias)", () -> c.productosMasVendidos(30));
+        seccion(sb, "Ventas confirmadas por dia (ultimos 14 dias)", () -> c.ventasPorDia(14));
+        seccion(sb, "Resumen de pedidos", c::resumenPedidos);
+        seccion(sb, "Pedidos PENDIENTES", () -> c.pedidosPorEstado("PENDIENTE"));
+        return sb.toString();
+    }
+
+    private static void seccion(StringBuilder sb, String titulo, java.util.function.Supplier<String> consulta) {
+        String datos;
+        try {
+            datos = consulta.get();
+        } catch (BusinessException e) {
+            datos = "(no disponible: " + e.getMessage() + ")";
+        } catch (Exception e) {
+            datos = "(no disponible)";
+        }
+        sb.append("### ").append(titulo).append('\n').append(datos).append("\n\n");
     }
 
     /** Mensaje de error apto para mostrar: sin trazas ni posibles fragmentos de la clave. */

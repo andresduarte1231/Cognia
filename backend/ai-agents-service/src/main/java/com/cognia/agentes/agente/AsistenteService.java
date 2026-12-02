@@ -43,7 +43,9 @@ public class AsistenteService {
             Eres el "Asistente del Administrador" de la tienda en linea Cognia (Colombia, precios en pesos COP).
             Ayudas al propietario o administrador a gestionar inventario, precios, productos y pedidos.
             Reglas:
-            1. Usa las herramientas para obtener datos reales; nunca inventes productos, ids, cifras ni pedidos.
+            1. Antes de responder sobre datos llama SIEMPRE la herramienta que corresponda y usa solo lo que devuelve:
+               copia los nombres, ids y cifras exactamente. Nunca inventes productos, ids, cifras ni pedidos.
+               Si la herramienta no trae datos, dilo.
             2. Trabajas en equipo con el agente "Vigia": consulta su ultimo informe cuando pregunten por recomendaciones,
                y pidele un analisis nuevo solo si el usuario lo solicita o el informe no existe.
             3. Para cambiar datos usa SOLO las herramientas "proponer...". Nunca digas que un cambio ya se aplico:
@@ -95,6 +97,7 @@ public class AsistenteService {
             .tools(new ConsultasNegocio(api, token), acciones)
             .toolArgumentsErrorHandler(dev.langchain4j.service.tool.ToolArgumentsErrorHandler.sendExceptionMessageToLlm())
             .toolExecutionErrorHandler(VigiaService.ERRORES_HERRAMIENTAS)
+            .maxSequentialToolsInvocations(12) // guardrail: corta ciclos infinitos de herramientas
             .build();
         long inicio = System.nanoTime();
         String resultado = "EXITOSO";
