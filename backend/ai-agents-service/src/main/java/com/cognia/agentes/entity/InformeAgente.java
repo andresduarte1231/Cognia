@@ -28,6 +28,7 @@ public class InformeAgente {
     private Long duracionMs;
     @Column(name = "solicitado_por")
     private Long solicitadoPor;
+    @org.hibernate.annotations.Generated // la fecha la pone la BD; Hibernate la relee tras insertar para devolverla en la respuesta
     @Column(name = "creado_en", insertable = false, updatable = false)
     private Instant creadoEn;
 }
