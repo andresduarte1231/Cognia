@@ -71,4 +71,13 @@ class AgentesSinRedTest {
         String m = VigiaService.mensajeSeguro(new RuntimeException("fallo en https://x/v1?key=ABC123 timeout"));
         assertThat(m).doesNotContain("ABC123").contains("key=***");
     }
+
+    @Test
+    void cifrasDetectaElConflictoEntreLoPedidoYLoPropuesto() {
+        assertThat(AsistenteService.cifras("Propon una entrada de 40 unidades para Aceite vegetal 1L.")).containsExactly("40");
+        assertThat(AsistenteService.cifras("Sumar 3 unidades a \"Aceite vegetal 1L\" [producto 2] (existencias actuales: 2)"))
+            .contains("3", "2").doesNotContain("40", "1");
+        assertThat(AsistenteService.cifras("de $4200.0 a $4500.00")).containsExactlyInAnyOrder("4200", "4500");
+        assertThat(AsistenteService.cifras("ponlo a 4.500")).containsExactly("4500");
+    }
 }

@@ -43,6 +43,19 @@ public class AccionesAsistente {
 
     public List<Accion> propuestas() { return propuestas; }
 
+    /** Retira sin aplicar las propuestas de este mensaje y reinicia el registro de intentos. */
+    public void descartarPropuestas() {
+        for (Accion a : propuestas) {
+            try {
+                pendientes.tomar(a.id(), usuarioId);
+            } catch (RuntimeException yaRetirada) {
+                // ya no estaba pendiente
+            }
+        }
+        propuestas.clear();
+        intento = false;
+    }
+
     // ---------- Conexion con el agente Vigia ----------
 
     @Tool("Lee el ultimo informe del agente Vigia (analisis automatico de inventario y ventas con recomendaciones numeradas)")
