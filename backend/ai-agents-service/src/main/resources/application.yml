@@ -45,7 +45,7 @@ cognia:
     # Proveedor del modelo: "gemini" (nube, por defecto) u "ollama" (modelo local en el PC, sin limites de uso).
     proveedor: ${IA_PROVEEDOR:gemini}
     ollama-url: ${OLLAMA_URL:http://127.0.0.1:11434}
-    ollama-model: ${OLLAMA_MODEL:llama3.2:3b}
+    ollama-model: ${OLLAMA_MODEL:qwen2.5:3b}
     ollama-contexto: ${OLLAMA_CONTEXTO:8192}
     # La clave NUNCA va en este archivo: se lee de la variable de entorno GEMINI_API_KEY (.env local o panel de Render).
     gemini-api-key: ${GEMINI_API_KEY:}

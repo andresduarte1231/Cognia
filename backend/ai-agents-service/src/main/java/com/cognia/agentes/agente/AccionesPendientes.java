@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class AccionesPendientes {
+    private static final Logger log = LoggerFactory.getLogger(AccionesPendientes.class);
 
     public enum Servicio { CATALOGO, PEDIDOS }
 
@@ -33,6 +36,7 @@ public class AccionesPendientes {
     public Accion registrar(Long usuarioId, String tipo, String descripcion, Servicio servicio, String metodo, String uri, Map<String, Object> cuerpo) {
         Accion a = new Accion(UUID.randomUUID().toString(), usuarioId, tipo, descripcion, servicio, metodo, uri, cuerpo, Instant.now().plus(vigencia));
         acciones.put(a.id(), a);
+        log.info("[MEMORIA] propuesta {} registrada tipo={} pendientes={}", a.id(), tipo, acciones.size());
         return a;
     }
 
@@ -43,6 +47,7 @@ public class AccionesPendientes {
             throw new NotFoundException("La propuesta no existe, ya fue usada o expiro");
         }
         if (!acciones.remove(id, a)) throw new NotFoundException("La propuesta ya fue procesada");
+        log.info("[MEMORIA] propuesta {} retirada para decision humana tipo={}", id, a.tipo());
         return a;
     }
 

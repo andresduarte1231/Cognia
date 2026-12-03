@@ -22,6 +22,7 @@ import java.util.Map;
  * - Acciones: SOLO proponen cambios; el administrador debe confirmarlos en pantalla (guardrail).
  */
 public class AccionesAsistente {
+    private boolean intento;
     private final CogniaApiClient api;
     private final String token;
     private final Long usuarioId;
@@ -62,6 +63,7 @@ public class AccionesAsistente {
     @Tool("PROPONE cambiar el precio de venta de un producto. Si el nuevo precio es menor, el precio actual queda como 'precio anterior' (promocion). No se aplica hasta que el administrador confirme")
     public String proponerCambioPrecio(@P("id o nombre del producto (por ejemplo 12 o Arroz blanco 1kg)") String producto, @P("nuevo precio en pesos, mayor que 0") double nuevoPrecio,
                                        @P("motivo breve") String motivo) {
+        intento = true;
         JsonNode p = producto(producto);
         long productoId = p.path("id").asLong();
         BigDecimal actual = p.path("precio").decimalValue();
@@ -81,6 +83,7 @@ public class AccionesAsistente {
     @Tool("PROPONE cambiar el estado de un producto a ACTIVO, INACTIVO o AGOTADO. No se aplica hasta que el administrador confirme")
     public String proponerCambioEstadoProducto(@P("id o nombre del producto (por ejemplo 12 o Arroz blanco 1kg)") String producto, @P("ACTIVO, INACTIVO o AGOTADO") String estado,
                                                @P("motivo breve") String motivo) {
+        intento = true;
         String e = estado == null ? "" : estado.trim().toUpperCase();
         if (!e.matches("ACTIVO|INACTIVO|AGOTADO")) throw new BusinessException("Estado de producto no valido: " + estado);
         JsonNode p = producto(producto);
@@ -93,6 +96,7 @@ public class AccionesAsistente {
     @Tool("PROPONE registrar una ENTRADA de inventario (reabastecimiento) sumando unidades a un producto. No se aplica hasta que el administrador confirme")
     public String proponerEntradaInventario(@P("id o nombre del producto (por ejemplo 12 o Arroz blanco 1kg)") String producto, @P("unidades a sumar, entre 1 y 10000") int cantidad,
                                             @P("motivo breve, p. ej. compra a proveedor") String motivo) {
+        intento = true;
         if (cantidad < 1 || cantidad > 10_000) throw new BusinessException("La cantidad debe estar entre 1 y 10000");
         JsonNode p = producto(producto);
         long productoId = p.path("id").asLong();
@@ -106,6 +110,7 @@ public class AccionesAsistente {
 
     @Tool("PROPONE cambiar el estado de un pedido (por ejemplo CONFIRMADO, EN_PREPARACION, CANCELADO). No se aplica hasta que el administrador confirme")
     public String proponerCambioEstadoPedido(@P("id numerico del pedido") long pedidoId, @P("nuevo estado") String estado, @P("motivo breve") String motivo) {
+        intento = true;
         String e = estado == null ? "" : estado.trim().toUpperCase();
         if (!e.matches("CONFIRMADO|EN_PREPARACION|LISTO_PARA_RECOGIDA|EN_CAMINO|ENTREGADO|CANCELADO")) {
             throw new BusinessException("Estado de pedido no valido: " + estado);
@@ -115,6 +120,9 @@ public class AccionesAsistente {
             + " a " + e + ". Motivo: " + motivo;
         return proponer("CAMBIAR_ESTADO_PEDIDO", desc, Servicio.PEDIDOS, "PATCH", "/api/admin/pedidos/" + pedidoId + "/estado", Map.of("estado", e));
     }
+
+    /** true si el modelo llamo alguna herramienta "proponer" en este mensaje (aunque haya sido rechazada). */
+    public boolean huboIntentoDePropuesta() { return intento; }
 
     /** Acepta id o nombre: asi el modelo no necesita buscar el id antes de proponer (clave para modelos locales pequenos). */
     private JsonNode producto(String ref) {

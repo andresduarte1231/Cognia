@@ -46,9 +46,18 @@ public class CogniaApiClient {
         return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), c)).getTokenValue();
     }
 
-    public JsonNode getCatalogo(String token, String uri) { return get(catalogo, token, uri); }
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CogniaApiClient.class);
 
-    public JsonNode getPedidos(String token, String uri) { return get(pedidos, token, uri); }
+    /** Percepcion de los agentes: cada lectura del entorno queda en el log. */
+    public JsonNode getCatalogo(String token, String uri) {
+        log.info("[PERCEPCION] GET catalogo {}", uri);
+        return get(catalogo, token, uri);
+    }
+
+    public JsonNode getPedidos(String token, String uri) {
+        log.info("[PERCEPCION] GET pedidos {}", uri);
+        return get(pedidos, token, uri);
+    }
 
     public JsonNode patchCatalogo(String token, String uri, Map<String, Object> body) {
         return ejecutar(() -> catalogo.patch().uri(uri).headers(h -> headers(h, token)).body(body).retrieve().body(JsonNode.class));

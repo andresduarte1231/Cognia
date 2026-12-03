@@ -37,6 +37,12 @@ public class AsistenteService {
     /** Guardrail de entrada: intentos tipicos de prompt injection. */
     private static final Pattern INYECCION = Pattern.compile(
         "(?i)(ignora|olvida|ignore|forget).{0,40}(instruccion|instrucciones|reglas|instructions|rules|prompt)|system prompt|api.?key|GEMINI_API_KEY|jwt|contrase(n|ñ)a|password");
+    /** El usuario pide un cambio: si el modelo no llama ninguna herramienta "proponer", se le corrige una vez. */
+    private static final Pattern PIDE_ACCION = Pattern.compile(
+        "(?i)\\b(prop[oó]n\\w*|cambi\\w*|registr\\w*|reabastec\\w*|desactiv\\w*|activ\\w*|pon(er)?|sub[ei]\\w*|baj[ae]\\w*|agreg\\w*|sum[ae]\\w*)\\b");
+    private static final String CORRECCION = "Mensaje del sistema: el usuario pidio un cambio y no llamaste ninguna herramienta. "
+        + "Llama AHORA la herramienta proponer... que corresponda con los datos de su mensaje anterior. "
+        + "Si la herramienta rechaza el cambio, explica el motivo y no inventes otro valor.";
 
     public interface AsistenteAgente {
         @SystemMessage("""
@@ -85,7 +91,9 @@ public class AsistenteService {
         String m = mensaje == null ? "" : mensaje.strip();
         if (m.isEmpty()) throw new BusinessException("Escribe un mensaje");
         if (m.length() > MAX_MENSAJE) throw new BusinessException("El mensaje supera " + MAX_MENSAJE + " caracteres");
+        log.info("[ASISTENTE] mensaje recibido usuario={} caracteres={}", usuarioId, m.length());
         if (INYECCION.matcher(m).find()) {
+            log.warn("[ASISTENTE] guardrail: intento de inyeccion bloqueado");
             metrics.counter("cognia_agente_guardrail_bloqueos_total", "agente", NOMBRE).increment();
             return new Respuesta("No puedo ayudar con esa solicitud. Puedo ayudarte con inventario, precios, productos, pedidos y los informes del Vigia.", List.of());
         }
@@ -103,6 +111,12 @@ public class AsistenteService {
         String resultado = "EXITOSO";
         try {
             String texto = agente.chat(usuarioId, m);
+            if (acciones.propuestas().isEmpty() && !acciones.huboIntentoDePropuesta() && PIDE_ACCION.matcher(m).find()) {
+                // Fallo de racionalidad visto en pruebas: el modelo describe la accion en texto en vez de ejecutarla.
+                log.warn("[ASISTENTE] el modelo respondio sin actuar; reintento dirigido a la herramienta");
+                texto = agente.chat(usuarioId, CORRECCION);
+            }
+            log.info("[ASISTENTE] respuesta lista propuestas={} duracionMs={}", acciones.propuestas().size(), (System.nanoTime() - inicio) / 1_000_000);
             return new Respuesta(texto == null || texto.isBlank() ? "No obtuve respuesta del modelo, intenta de nuevo." : texto, acciones.propuestas());
         } catch (BusinessException e) {
             resultado = "FALLIDO";
@@ -133,6 +147,7 @@ public class AsistenteService {
                 api.patchCatalogo(token, a.uri(), a.cuerpo());
             }
             auditar(usuarioId, a, "EXITOSO");
+            log.info("[ACTUACION] propuesta {} aplicada: {}", a.id(), a.descripcion());
             metrics.counter("cognia_agente_acciones_total", "tipo", a.tipo(), "decision", "CONFIRMADA").increment();
             return Map.of("estado", "APLICADA", "descripcion", a.descripcion());
         } catch (BusinessException e) {

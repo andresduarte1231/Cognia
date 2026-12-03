@@ -87,6 +87,7 @@ public class VigiaService {
     public InformeAgente ejecutar(String origen, Long solicitadoPor) {
         ia.modelo(); // lanza IaNoDisponibleException si falta la clave
         if (!ejecutando.compareAndSet(false, true)) {
+            log.warn("[VIGIA] solicitud rechazada: ya hay una ejecucion en curso (origen={})", origen);
             throw new BusinessException("El Vigia ya se esta ejecutando, espera a que termine");
         }
         long inicio = System.nanoTime();
@@ -94,11 +95,14 @@ public class VigiaService {
         inf.setAgente(NOMBRE);
         inf.setOrigen(origen);
         inf.setSolicitadoPor(solicitadoPor);
+        log.info("[VIGIA] inicio origen={}", origen);
         try {
             VigiaAgente agente = AiServices.builder(VigiaAgente.class).chatModel(ia.modelo()).build();
+            String datos = recolectarDatos(new ConsultasNegocio(api, api.tokenVigia()));
+            log.info("[VIGIA] datos percibidos ({} caracteres), enviando al modelo", datos.length());
             String texto = agente.analizar("Fecha de hoy: " + LocalDate.now(ZoneId.of("America/Bogota"))
                 + ". Genera el informe diario de inventario y ventas con estos datos:\n\n"
-                + recolectarDatos(new ConsultasNegocio(api, api.tokenVigia())));
+                + datos);
             inf.setResultado("EXITOSO");
             inf.setContenido(texto == null || texto.isBlank() ? "El modelo no devolvio contenido." : texto);
         } catch (Exception e) {
@@ -109,6 +113,7 @@ public class VigiaService {
             long ms = (System.nanoTime() - inicio) / 1_000_000;
             inf.setDuracionMs(ms);
             ejecutando.set(false);
+            log.info("[VIGIA] fin resultado={} duracionMs={}", inf.getResultado(), ms);
             Timer.builder("cognia_agente_duracion").tag("agente", NOMBRE).description("Duracion de ejecucion de los agentes de IA")
                 .register(metrics).record(java.time.Duration.ofMillis(ms));
             metrics.counter("cognia_agente_ejecuciones_total", "agente", NOMBRE, "origen", origen,
